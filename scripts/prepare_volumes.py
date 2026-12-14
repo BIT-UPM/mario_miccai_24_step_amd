@@ -8,11 +8,10 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SRC_DIR = REPO_ROOT / "src"
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-from mario_amd.common.volumes import build_task1_volumes, build_task2_volumes
+from src.common.volumes import build_task1_volumes, build_task2_volumes
 
 
 def parse_args() -> argparse.Namespace:

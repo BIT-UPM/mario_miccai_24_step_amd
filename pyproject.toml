@@ -7,6 +7,7 @@ name = "mario-amd"
 version = "1.0.0"
 description = "Classification and Prediction of Age-Related Macular Degeneration Progression Using OCT Images and Multiple Instance Learning (MICCAI 2024 MARIO Challenge - Team STEP_AMD)"
 readme = "README.md"
+license = {file = "LICENSE"}
 requires-python = ">=3.10"
 dependencies = [
     "torch>=2.1.0",
@@ -26,4 +27,5 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["src*"]

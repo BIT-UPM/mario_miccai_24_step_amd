@@ -13,6 +13,7 @@ This project addresses automated monitoring of neovascular Age-related Macular D
 
 ```text
 .
+├── LICENSE
 ├── README.md
 ├── pyproject.toml
 ├── requirements.txt
@@ -26,25 +27,24 @@ This project addresses automated monitoring of neovascular Age-related Macular D
 │   ├── run_inference.py        # Run Task 1 / Task 2 inference and compute case-level metrics
 │   └── train.py                # Unified training CLI (single-GPU or DDP via torchrun)
 └── src/
-    └── mario_amd/
-        ├── common/
-        │   ├── config.py       # YAML config loader, deterministic seeding, device resolution
-        │   ├── grad_scaler.py  # AMP GradScaler with gradient norm clipping
-        │   ├── metrics.py      # MARIO official metrics (F1, Rk-corr/MCC, QW-Kappa, Specificity)
-        │   └── volumes.py      # Non-destructive 3D OCT NIfTI volume builder
-        ├── data/
-        │   ├── transforms.py   # Shared MONAI OCT preprocessing and augmentation pipelines
-        │   ├── task1_dataset.py
-        │   └── task2_dataset.py
-        ├── models/
-        │   ├── vit.py          # RETFound / MAE Vision Transformer backbone
-        │   ├── attention.py    # Self-attention, cross-attention, and bidirectional cross-attention
-        │   ├── task1_model.py  # Task1BiCrossModel
-        │   ├── task2_model.py  # Task2MILModel
-        │   └── factory.py      # Model builder
-        └── engine/
-            ├── task1_runner.py # Task 1 training, validation, and N-slice inference
-            └── task2_runner.py # Task 2 training, validation, and volume-to-case inference
+    ├── common/
+    │   ├── config.py           # YAML config loader, deterministic seeding, device resolution
+    │   ├── grad_scaler.py      # AMP GradScaler with gradient norm clipping
+    │   ├── metrics.py          # MARIO official metrics (F1, Rk-corr/MCC, QW-Kappa, Specificity)
+    │   └── volumes.py          # Non-destructive 3D OCT NIfTI volume builder
+    ├── data/
+    │   ├── transforms.py       # Shared MONAI OCT preprocessing and augmentation pipelines
+    │   ├── task1_dataset.py
+    │   └── task2_dataset.py
+    ├── models/
+    │   ├── vit.py              # RETFound / MAE Vision Transformer backbone
+    │   ├── attention.py        # Self-attention, cross-attention, and bidirectional cross-attention
+    │   ├── task1_model.py      # Task1BiCrossModel
+    │   ├── task2_model.py      # Task2MILModel
+    │   └── factory.py          # Model builder
+    └── engine/
+        ├── task1_runner.py     # Task 1 training, validation, and N-slice inference
+        └── task2_runner.py     # Task 2 training, validation, and volume-to-case inference
 ```
 
 ## Installation
@@ -140,3 +140,7 @@ Metrics follow the official MARIO MICCAI 2024 evaluation protocol and are always
 ## Paper Reference
 
 Beltrán-Carrero, A. J., Caballero-Sastre, Á., Torresano-Rodríguez, J., Santos-Vicente, E., Aparicio Hernández-Lastras, M. J., Ledesma Carbayo, M. J., & Gómez-Valverde, J. J. (2024). *Classification and Prediction of Age-Related Macular Degeneration Progression Using OCT Images and Multiple Instance Learning*. MICCAI 2024 MARIO Challenge.
+
+## License
+
+This project is released under the MIT License — see `LICENSE` for details.

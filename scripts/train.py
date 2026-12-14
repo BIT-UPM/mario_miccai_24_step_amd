@@ -12,14 +12,13 @@ import torch
 from torch.distributed import destroy_process_group, init_process_group
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SRC_DIR = REPO_ROOT / "src"
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-from mario_amd.common.config import load_yaml_config, resolve_device, seed_everything
-from mario_amd.data import create_task1_dataloaders, create_task2_dataloaders
-from mario_amd.engine import Task1Runner, Task2Runner
-from mario_amd.models import build_model
+from src.common.config import load_yaml_config, resolve_device, seed_everything
+from src.data import create_task1_dataloaders, create_task2_dataloaders
+from src.engine import Task1Runner, Task2Runner
+from src.models import build_model
 
 
 def parse_args() -> argparse.Namespace:

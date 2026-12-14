@@ -1,0 +1,45 @@
+task: 1
+seed: 100
+device: auto
+
+model:
+  backbone: retfound
+  in_chans: 3
+  num_classes: 4
+  image_size: 224
+  use_auto_att: false
+  cross_att_type: bicross
+  cross_att_reduction: concat
+  num_cross_att_layers: 1
+  final_proj: linear
+  pretrained_backbone: null
+
+data:
+  image_size: 224
+  in_chans: 3
+  normalize_data: true
+  n_slices: 5
+  n_slice_inference: true
+  batch_size: 4
+  num_workers: 4
+
+training:
+  epochs: 100
+  warmup_epochs: 10
+  optimizer: AdamW
+  lr: 0.0001
+  weight_decay: 0.05
+  lr_policy: cosine_warmup
+  loss_fn: ce
+  class_weights: null
+  val_freq: 1
+  save_every: 10
+  amp: false
+  clip_grad: 0.1
+
+paths:
+  train_csv: data/task_1/df_task1_train_challenge_3d_full.csv
+  train_volumes_dir: data/task_1/train/3d_full
+  val_csv: data/task_1/df_task1_val_challenge_3d_full.csv
+  val_volumes_dir: data/task_1/val/3d_full
+  output_dir: outputs/task1_train

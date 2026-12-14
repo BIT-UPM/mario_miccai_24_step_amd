@@ -1,5 +1,142 @@
 # Classification and Prediction of Age-Related Macular Degeneration Progression Using OCT Images and Multiple Instance Learning
-The study introduces a novel approach for classifying and predicting the progression of Age-related Macular Degeneration (AMD) using Optical Coherence Tomography (OCT) images and Multiple Instance Learning (MIL). AMD is a leading cause of vision impairment worldwide, making effective monitoring and treatment essential, particularly with anti-VEGF therapy. However, the increasing number of patients and the frequency of follow-up visits pose challenges for healthcare systems.This approach addresses two key tasks: (1) classifying changes between consecutive 2D OCT B-scans and (2) predicting disease progression within a 3-month period. For task 1, the model incorporates contextual information from adjacent B-scans and applies bidirectional cross-attention to learn time-dependent features. For task 2, a MIL-based architecture is used to identify the most significant slices within an OCT volume.The results demonstrated the effectiveness of the proposed methods. In task 1, the model achieved a mean score of 0.7488 across all evaluation metrics. For task 2, the mean score was 0.4478, reflecting the complexity of disease progression prediction. This approach offers improvements over baseline models and contributes to developing automated tools for AMD management, potentially easing the burden on ophthalmology services and improving personalized patient care.
 
-# Acknowledgments
-The authors acknowledge the support of Ministerio de Ciencia e Innovación, Agencia Estatal de Investigación, under grants TED2021-131951B-I00 and PID2022-141493OB-I00 (10.13039/501100011033/MCIN/AEI/ERDF,UE), cofinanced by European Regional Development Fund (ERDF), ’A way of making Europe’ and the Next Generation EU funds. The author is supported by a FPI grant from the Ministerio de Ciencia e Innovación - PREP2022-000162
+Official repository for **Team STEP_AMD** in the **MARIO Challenge (MICCAI 2024)** — *Monitoring Age-related Macular Degeneration Progression in Optical Coherence Tomography*.
+
+## Overview
+
+This project addresses automated monitoring of neovascular Age-related Macular Degeneration (AMD) under anti-VEGF therapy across the two MARIO challenge tasks using contextual 2D OCT B-scan sequences and a RETFound Vision Transformer backbone:
+
+1. **Task 1 — Longitudinal Evolution Classification (`Task1BiCrossModel`)**: Classifies disease activity change between pairs of consecutive 2D OCT B-scans (`t_i` and `t_{i+1}`) into 4 classes: `0` (*Reduced*), `1` (*Stable*), `2` (*Worsened*), and `3` (*Other*). The model processes consecutive windows of `N=5` B-scans with a shared RETFound ViT-Large encoder followed by a **Bidirectional Cross-Attention** module and a per-slice linear classification head.
+2. **Task 2 — 3-Month Progression Prediction (`Task2MILModel`)**: Predicts future disease evolution within a 3-month window from a single OCT acquisition into 3 classes: `0` (*Reduced*), `1` (*Stable*), and `2` (*Increased*). Each volume is standardized to `25` center-aligned B-scans (padding extreme slices or center-cropping), encoded slice-by-slice with RETFound ViT-Large, and aggregated via an **Attention-based Multiple Instance Learning (MIL)** head (`Linear -> Tanh -> Linear -> Softmax`). The volume-level prediction is then broadcast to all B-scans (`case` rows) belonging to that acquisition.
+
+## Repository Structure
+
+```text
+.
+├── README.md
+├── pyproject.toml
+├── requirements.txt
+├── configs/
+│   ├── task1_inference.yaml
+│   ├── task1_train.yaml
+│   ├── task2_inference.yaml
+│   └── task2_train.yaml
+├── scripts/
+│   ├── prepare_volumes.py      # Build 3D NIfTI volumes & volume CSVs from 2D B-scan PNGs
+│   ├── run_inference.py        # Run Task 1 / Task 2 inference and compute case-level metrics
+│   └── train.py                # Unified training CLI (single-GPU or DDP via torchrun)
+└── src/
+    └── mario_amd/
+        ├── common/
+        │   ├── config.py       # YAML config loader, deterministic seeding, device resolution
+        │   ├── grad_scaler.py  # AMP GradScaler with gradient norm clipping
+        │   ├── metrics.py      # MARIO official metrics (F1, Rk-corr/MCC, QW-Kappa, Specificity)
+        │   └── volumes.py      # Non-destructive 3D OCT NIfTI volume builder
+        ├── data/
+        │   ├── transforms.py   # Shared MONAI OCT preprocessing and augmentation pipelines
+        │   ├── task1_dataset.py
+        │   └── task2_dataset.py
+        ├── models/
+        │   ├── vit.py          # RETFound / MAE Vision Transformer backbone
+        │   ├── attention.py    # Self-attention, cross-attention, and bidirectional cross-attention
+        │   ├── task1_model.py  # Task1BiCrossModel
+        │   ├── task2_model.py  # Task2MILModel
+        │   └── factory.py      # Model builder
+        └── engine/
+            ├── task1_runner.py # Task 1 training, validation, and N-slice inference
+            └── task2_runner.py # Task 2 training, validation, and volume-to-case inference
+```
+
+## Installation
+
+Install dependencies in your Python 3.10+ environment (e.g., the project Conda environment):
+
+```bash
+pip install -r requirements.txt
+pip install -e . --no-deps
+```
+
+## Data Preparation
+
+Raw MARIO data consists of 2D B-scan PNGs and case-level metadata CSVs (`df_task1_{split}_challenge.csv` and `df_task2_{split}_challenge.csv`). If 3D NIfTI volumes have not already been built, run `prepare_volumes.py` without modifying the original raw data:
+
+```bash
+# Task 1 (preserves original number of B-scans per volume)
+python scripts/prepare_volumes.py \
+  --task 1 \
+  --metadata-csv df_task1_test_challenge.csv \
+  --images-dir task_1_test_images \
+  --output-dir task1_volumes \
+  --output-csv df_task1_test_3d.csv
+
+# Task 2 (standardizes every volume to 25 slices via extreme-slice padding or center cropping)
+python scripts/prepare_volumes.py \
+  --task 2 \
+  --metadata-csv df_task2_test_challenge.csv \
+  --images-dir task_2_test_images \
+  --output-dir task2_volumes \
+  --output-csv df_task2_test_3d.csv \
+  --target-slices 25
+```
+
+## Inference & Case-Level Evaluation
+
+All inference and evaluation runs are configured via YAML (`task1_inference.yaml`, `task2_inference.yaml`) and can be overridden via CLI flags. On multi-GPU hosts, select an idle GPU using `CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=<gpu_id>`.
+
+### Task 1
+
+```bash
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 \
+python scripts/run_inference.py \
+  --config configs/task1_inference.yaml \
+  --metadata-csv df_task1_test_challenge.csv \
+  --volumes-csv df_task1_test_challenge_3d_full.csv \
+  --volumes-dir task1_test_volumes \
+  --checkpoint task1_best_model.pt \
+  --output-dir results_task1
+```
+
+### Task 2
+
+```bash
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 \
+python scripts/run_inference.py \
+  --config configs/task2_inference.yaml \
+  --metadata-csv df_task2_test_challenge.csv \
+  --volumes-csv df_task2_test_challenge_3d_full.csv \
+  --volumes-dir task2_test_volumes_25slices \
+  --checkpoint task2_best_model.pt \
+  --output-dir results_task2
+```
+
+If pre-built NIfTI volumes are not available, pass `--build-volumes --images-dir <png_dir> --scratch-dir <tmp_dir>` and `run_inference.py` will construct them automatically into the scratch directory before inference.
+
+Each run produces:
+- `task{1,2}_predictions.csv`: Case-level predictions (`case`, `prediction`) aligned 1-to-1 with every row of the input 2D metadata CSV.
+- `task2_volume_predictions.csv` (Task 2 only): Volume-level predictions keyed by `LOCALIZER`.
+- `task{1,2}_metrics.json`: Official case-level evaluation metrics and confusion matrix (when ground-truth `label` is present in the metadata CSV).
+
+## Training
+
+Training uses YAML configurations (`task1_train.yaml`, `task2_train.yaml`) with AdamW (`lr=1e-4`, `weight_decay=0.05`, `betas=(0.9, 0.95)`), cosine learning-rate schedule with 10 warmup epochs, and MONAI 3D spatial/intensity augmentations:
+
+```bash
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 \
+python scripts/train.py \
+  --config configs/task1_train.yaml \
+  --pretrained-backbone RETFound_oct_weights.pth \
+  --output-dir outputs_task1
+```
+
+For fast smoke tests (1–2 epochs, capped steps), pass `--epochs 1 --max-steps 2`.
+
+## Evaluation Metrics
+
+Metrics follow the official MARIO MICCAI 2024 evaluation protocol and are always computed at the **case (2D B-scan row)** level:
+
+- **Task 1**: Micro F1-score, Rk-correlation (Matthews Correlation Coefficient), macro Specificity, and their arithmetic mean (`Mean_metric`).
+- **Task 2**: Micro F1-score, Rk-correlation (MCC), Quadratic-weighted Cohen's Kappa, macro Specificity, and their arithmetic mean (`Mean_metric`).
+
+## Paper Reference
+
+Beltrán-Carrero, A. J., Caballero-Sastre, Á., Torresano-Rodríguez, J., Santos-Vicente, E., Aparicio Hernández-Lastras, M. J., Ledesma Carbayo, M. J., & Gómez-Valverde, J. J. (2024). *Classification and Prediction of Age-Related Macular Degeneration Progression Using OCT Images and Multiple Instance Learning*. MICCAI 2024 MARIO Challenge.

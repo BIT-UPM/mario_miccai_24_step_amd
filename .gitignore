@@ -1,0 +1,78 @@
+# Agents
+agents/
+GEMINI.md
+MEMORY.md
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.cache/
+
+# Type checking and linting
+.mypy_cache/
+.pyre/
+.ruff_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Environment variables and local configuration
+.env
+.env.*
+!.env.example
+
+# ML frameworks and experiment tracking
+wandb/
+mlruns/
+mlruns.db
+lightning_logs/
+checkpoints/
+logs/
+*.ckpt
+
+# Large model and data files
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+*.pt
+*.pth
+*.safetensors
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS and Windows
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak

@@ -1,0 +1,36 @@
+task: 2
+seed: 100
+device: auto
+
+model:
+  backbone: retfound
+  in_chans: 3
+  num_classes: 3
+  image_size: 224
+  use_auto_att: false
+  feat_comb_mode: att
+  use_mil_head: true
+  pretrained_backbone: null
+
+data:
+  image_size: 224
+  in_chans: 3
+  normalize_data: true
+  n_slices: 25
+  batch_size: 1
+  num_workers: 4
+
+rollout:
+  start_block: 18
+  end_block: 23
+  head_fusion: mean
+  residual_alpha: 0.5
+
+paths:
+  metadata_csv: data/task_2/df_task2_test_challenge.csv
+  volumes_csv: data/task_2/df_task2_test_challenge_3d_full.csv
+  volumes_dir: data/task_2/test
+  images_dir: data/task_2/test
+  checkpoint: models/task2_best_model.pt
+  tta_dir: outputs/tta_inference/task2
+  output_dir: outputs/interpretability/task2

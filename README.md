@@ -19,24 +19,34 @@ This project addresses automated monitoring of neovascular Age-related Macular D
 ├── requirements.txt
 ├── configs/
 │   ├── task1_inference.yaml
+│   ├── task1_interpretability.yaml
 │   ├── task1_train.yaml
 │   ├── task1_tta_analysis.yaml
 │   ├── task2_inference.yaml
+│   ├── task2_interpretability.yaml
 │   ├── task2_train.yaml
 │   └── task2_tta_analysis.yaml
 ├── scripts/
-│   ├── analyze_models.py       # Model-agnostic probability, calibration, uncertainty & error analysis
-│   ├── prepare_volumes.py      # Build 3D NIfTI volumes & volume CSVs from 2D B-scan PNGs
-│   ├── run_inference.py        # Run Task 1 / Task 2 inference and compute case-level metrics
-│   ├── run_tta_inference.py    # Run clean + stochastic TTA inference and persist probabilities/attention
-│   └── train.py                # Unified training CLI (single-GPU or DDP via torchrun)
+│   ├── analyze_interpretability.py  # Model-agnostic Level A & Level B tables + 300 DPI PNG figures
+│   ├── analyze_models.py            # Model-agnostic probability, calibration, uncertainty & error analysis
+│   ├── prepare_volumes.py           # Build 3D NIfTI volumes & volume CSVs from 2D B-scan PNGs
+│   ├── run_inference.py             # Run Task 1 / Task 2 inference and compute case-level metrics
+│   ├── run_interpretability.py      # Extract Level A (cross-attn/MIL) & Level B (ViT rollout) artifacts
+│   ├── run_tta_inference.py         # Run clean + stochastic TTA inference and persist probabilities/attention
+│   └── train.py                     # Unified training CLI (single-GPU or DDP via torchrun)
 └── src/
     ├── analysis/
-    │   ├── tta.py              # GPU-resident stochastic TTA inference & MIL attention capture
-    │   ├── calibration.py      # ECE, AdaECE, MCE, Classwise-ECE, Brier score, NLL, reliability bins
-    │   ├── uncertainty.py      # Entropy decomposition (total/aleatoric/epistemic MI), error detection, risk-coverage
-    │   ├── diagnostics.py      # Per-class AUC/F1, confusion profiles, prominent errors, metadata & clustering
-    │   └── plots.py            # Publication-ready PNG figure generation (300 DPI)
+    │   ├── tta.py                   # GPU-resident stochastic TTA inference & MIL attention capture
+    │   ├── calibration.py           # ECE, AdaECE, MCE, Classwise-ECE, Brier score, NLL, reliability bins
+    │   ├── uncertainty.py           # Entropy decomposition (total/aleatoric/epistemic MI), error detection, risk-coverage
+    │   ├── diagnostics.py           # Per-class AUC/F1, confusion profiles, prominent errors, metadata & clustering
+    │   └── plots.py                 # Publication-ready PNG figure generation (300 DPI)
+    ├── interpretability/
+    │   ├── level_a.py               # Dataset-wide cross-attention (Task 1) & MIL weight (Task 2) analysis
+    │   ├── rollout.py               # Gradient-weighted attention rollout over deepest ViT blocks (18–23)
+    │   ├── case_selection.py        # Stratified curated case selection from calibration/uncertainty outputs
+    │   ├── anatomical.py            # Otsu retinal-band mask & Retina-vs-Background concentration metrics
+    │   └── plots.py                 # Level A & Level B PNG figures (300 DPI)
     ├── common/
     │   ├── config.py           # YAML config loader, deterministic seeding, device resolution
     │   ├── grad_scaler.py      # AMP GradScaler with gradient norm clipping
@@ -148,6 +158,31 @@ python scripts/analyze_models.py \
   --images-dir task1_test_images \
   --tta-dir tta_outputs_task1 \
   --output-dir analysis_task1
+```
+
+## Two-Level Interpretability (Level A & Level B)
+
+Interpretability combines dataset-wide **Level A** slice/cross-visit attention analysis (Task 1 bidirectional cross-attention matrices; Task 2 MIL slice weights) with **Level B** spatial **gradient-weighted attention rollout** over the deepest 6 ViT blocks (`blocks[18..23]`), using dual predicted/true-class backpropagation on misclassified curated cases and Retina-vs-Background anatomical concentration checks:
+
+```bash
+# Step 1: Extract Level A & Level B raw arrays (runs on GPU, temporarily disabling fused_attn on blocks 18–23)
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
+python scripts/run_interpretability.py \
+  --config configs/task1_interpretability.yaml \
+  --metadata-csv df_task1_test_challenge.csv \
+  --volumes-csv df_task1_test_challenge_3d_full.csv \
+  --volumes-dir task1_test_volumes \
+  --checkpoint task1_best_model.pt \
+  --tta-dir tta_outputs_task1 \
+  --output-dir interp_task1
+
+# Step 2: Generate quantitative tables & 300 DPI PNG figures (CPU, model-agnostic)
+python scripts/analyze_interpretability.py \
+  --config configs/task1_interpretability.yaml \
+  --metadata-csv df_task1_test_challenge.csv \
+  --images-dir task1_test_images \
+  --tta-dir tta_outputs_task1 \
+  --output-dir interp_task1
 ```
 
 ## Training

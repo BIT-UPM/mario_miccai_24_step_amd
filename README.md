@@ -20,13 +20,23 @@ This project addresses automated monitoring of neovascular Age-related Macular D
 ├── configs/
 │   ├── task1_inference.yaml
 │   ├── task1_train.yaml
+│   ├── task1_tta_analysis.yaml
 │   ├── task2_inference.yaml
-│   └── task2_train.yaml
+│   ├── task2_train.yaml
+│   └── task2_tta_analysis.yaml
 ├── scripts/
+│   ├── analyze_models.py       # Model-agnostic probability, calibration, uncertainty & error analysis
 │   ├── prepare_volumes.py      # Build 3D NIfTI volumes & volume CSVs from 2D B-scan PNGs
 │   ├── run_inference.py        # Run Task 1 / Task 2 inference and compute case-level metrics
+│   ├── run_tta_inference.py    # Run clean + stochastic TTA inference and persist probabilities/attention
 │   └── train.py                # Unified training CLI (single-GPU or DDP via torchrun)
 └── src/
+    ├── analysis/
+    │   ├── tta.py              # GPU-resident stochastic TTA inference & MIL attention capture
+    │   ├── calibration.py      # ECE, AdaECE, MCE, Classwise-ECE, Brier score, NLL, reliability bins
+    │   ├── uncertainty.py      # Entropy decomposition (total/aleatoric/epistemic MI), error detection, risk-coverage
+    │   ├── diagnostics.py      # Per-class AUC/F1, confusion profiles, prominent errors, metadata & clustering
+    │   └── plots.py            # Publication-ready PNG figure generation (300 DPI)
     ├── common/
     │   ├── config.py           # YAML config loader, deterministic seeding, device resolution
     │   ├── grad_scaler.py      # AMP GradScaler with gradient norm clipping
@@ -115,6 +125,30 @@ Each run produces:
 - `task{1,2}_predictions.csv`: Case-level predictions (`case`, `prediction`) aligned 1-to-1 with every row of the input 2D metadata CSV.
 - `task2_volume_predictions.csv` (Task 2 only): Volume-level predictions keyed by `LOCALIZER`.
 - `task{1,2}_metrics.json`: Official case-level evaluation metrics and confusion matrix (when ground-truth `label` is present in the metadata CSV).
+
+## Probability, Calibration & TTA Uncertainty Analysis
+
+Because the trained ViT backbone has no active dropout layers (`p = 0.0` in all 24 blocks, and zero active dropout layers in `Task2MILModel`), uncertainty estimation uses training-matched stochastic **Test-Time Augmentation (TTA)** (`T = 16` passes: 1 clean pass + 15 stochastic passes with horizontal flip, intensity scaling, and Gaussian noise). Model execution and analysis are strictly decoupled:
+
+```bash
+# Step 1: Run clean + stochastic TTA inference (saves raw NPZ arrays + case-level CSV)
+CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=1 \
+python scripts/run_tta_inference.py \
+  --config configs/task1_tta_analysis.yaml \
+  --metadata-csv df_task1_test_challenge.csv \
+  --volumes-csv df_task1_test_challenge_3d_full.csv \
+  --volumes-dir task1_test_volumes \
+  --checkpoint task1_best_model.pt \
+  --output-dir tta_outputs_task1
+
+# Step 2: Run model-agnostic analysis (writes JSON/CSV tables + 300 DPI PNG figures)
+python scripts/analyze_models.py \
+  --config configs/task1_tta_analysis.yaml \
+  --metadata-csv df_task1_test_challenge.csv \
+  --images-dir task1_test_images \
+  --tta-dir tta_outputs_task1 \
+  --output-dir analysis_task1
+```
 
 ## Training
 

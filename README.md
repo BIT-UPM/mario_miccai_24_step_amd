@@ -1,13 +1,43 @@
 # Classification and Prediction of Age-Related Macular Degeneration Progression Using OCT Images and Multiple Instance Learning
 
+[![DOI](https://img.shields.io/badge/DOI-10.1007%2F978--3--031--86651--7__20-blue)](https://doi.org/10.1007/978-3-031-86651-7_20)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 Official repository for **Team STEP_AMD** in the **MARIO Challenge (MICCAI 2024)** — *Monitoring Age-related Macular Degeneration Progression in Optical Coherence Tomography*.
 
-## Overview
+> **Paper Reference:**
+> Beltrán-Carrero, A. J., Caballero-Sastre, Á., Torresano-Rodríguez, J., Santos-Vicente, E., Aparicio Hernández-Lastras, M. J., Ledesma Carbayo, M. J., & Gómez-Valverde, J. J. (2024). *Classification and Prediction of Age-Related Macular Degeneration Progression Using OCT Images and Multiple Instance Learning*. MICCAI 2024 MARIO Challenge. DOI: [https://doi.org/10.1007/978-3-031-86651-7_20](https://doi.org/10.1007/978-3-031-86651-7_20)
 
-This project addresses automated monitoring of neovascular Age-related Macular Degeneration (AMD) under anti-VEGF therapy across the two MARIO challenge tasks using contextual 2D OCT B-scan sequences and a RETFound Vision Transformer backbone:
+## Table of Contents
 
-1. **Task 1 — Longitudinal Evolution Classification (`Task1BiCrossModel`)**: Classifies disease activity change between pairs of consecutive 2D OCT B-scans (`t_i` and `t_{i+1}`) into 4 classes: `0` (*Reduced*), `1` (*Stable*), `2` (*Worsened*), and `3` (*Other*). The model processes consecutive windows of `N=5` B-scans with a shared RETFound ViT-Large encoder followed by a **Bidirectional Cross-Attention** module and a per-slice linear classification head.
-2. **Task 2 — 3-Month Progression Prediction (`Task2MILModel`)**: Predicts future disease evolution within a 3-month window from a single OCT acquisition into 3 classes: `0` (*Reduced*), `1` (*Stable*), and `2` (*Increased*). Each volume is standardized to `25` center-aligned B-scans (padding extreme slices or center-cropping), encoded slice-by-slice with RETFound ViT-Large, and aggregated via an **Attention-based Multiple Instance Learning (MIL)** head (`Linear -> Tanh -> Linear -> Softmax`). The volume-level prediction is then broadcast to all B-scans (`case` rows) belonging to that acquisition.
+- [Overview & Proposed Architectures](#overview--proposed-architectures)
+  - [Task 1 — Longitudinal Evolution Classification](#task-1--longitudinal-evolution-classification)
+  - [Task 2 — 3-Month Progression Prediction](#task-2--3-month-progression-prediction)
+- [Repository Structure](#repository-structure)
+- [Installation](#installation)
+- [Data Preparation](#data-preparation)
+- [Inference & Case-Level Evaluation](#inference--case-level-evaluation)
+- [Probability, Calibration & TTA Uncertainty Analysis](#probability-calibration--tta-uncertainty-analysis)
+- [Two-Level Interpretability (Level A & Level B)](#two-level-interpretability-level-a--level-b)
+- [Training](#training)
+- [Evaluation Metrics](#evaluation-metrics)
+- [License](#license)
+
+## Overview & Proposed Architectures
+
+This project addresses automated monitoring of neovascular Age-related Macular Degeneration (AMD) under anti-VEGF therapy across the two MARIO challenge tasks using contextual 2D OCT B-scan sequences and a RETFound Vision Transformer backbone.
+
+### Task 1 — Longitudinal Evolution Classification
+
+Classifies disease activity change between pairs of consecutive 2D OCT B-scans (`t_i` and `t_{i+1}`) into 4 classes: `0` (*Reduced*), `1` (*Stable*), `2` (*Worsened*), and `3` (*Other*). `Task1BiCrossModel` processes consecutive windows of `N = 5` B-scans with a shared RETFound ViT-Large encoder followed by a **Bidirectional Cross-Attention** module and a per-slice linear classification head.
+
+![Task 1 Architecture Diagram](assets/Task1Diagram.png)
+
+### Task 2 — 3-Month Progression Prediction
+
+Predicts future disease evolution within a 3-month window from a single OCT acquisition into 3 classes: `0` (*Reduced*), `1` (*Stable*), and `2` (*Increased*). Each volume is standardized to `25` center-aligned B-scans (padding extreme slices or center-cropping), encoded slice-by-slice with RETFound ViT-Large, and aggregated by `Task2MILModel` via an **Attention-based Multiple Instance Learning (MIL)** head (`Linear -> Tanh -> Linear -> Softmax`). The volume-level prediction is then broadcast to all B-scans (`case` rows) belonging to that acquisition.
+
+![Task 2 Architecture Diagram](assets/Task2Diagram.png)
 
 ## Repository Structure
 
@@ -17,6 +47,9 @@ This project addresses automated monitoring of neovascular Age-related Macular D
 ├── README.md
 ├── pyproject.toml
 ├── requirements.txt
+├── assets/
+│   ├── Task1Diagram.png             # Task 1 architecture diagram
+│   └── Task2Diagram.png             # Task 2 architecture diagram
 ├── configs/
 │   ├── task1_inference.yaml
 │   ├── task1_interpretability.yaml
@@ -48,23 +81,23 @@ This project addresses automated monitoring of neovascular Age-related Macular D
     │   ├── anatomical.py            # Otsu retinal-band mask & Retina-vs-Background concentration metrics
     │   └── plots.py                 # Level A & Level B PNG figures (300 DPI)
     ├── common/
-    │   ├── config.py           # YAML config loader, deterministic seeding, device resolution
-    │   ├── grad_scaler.py      # AMP GradScaler with gradient norm clipping
-    │   ├── metrics.py          # MARIO official metrics (F1, Rk-corr/MCC, QW-Kappa, Specificity)
-    │   └── volumes.py          # Non-destructive 3D OCT NIfTI volume builder
+    │   ├── config.py                # YAML config loader, deterministic seeding, device resolution
+    │   ├── grad_scaler.py           # AMP GradScaler with gradient norm clipping
+    │   ├── metrics.py               # MARIO official metrics (F1, Rk-corr/MCC, QW-Kappa, Specificity)
+    │   └── volumes.py               # Non-destructive 3D OCT NIfTI volume builder
     ├── data/
-    │   ├── transforms.py       # Shared MONAI OCT preprocessing and augmentation pipelines
+    │   ├── transforms.py            # Shared MONAI OCT preprocessing and augmentation pipelines
     │   ├── task1_dataset.py
     │   └── task2_dataset.py
     ├── models/
-    │   ├── vit.py              # RETFound / MAE Vision Transformer backbone
-    │   ├── attention.py        # Self-attention, cross-attention, and bidirectional cross-attention
-    │   ├── task1_model.py      # Task1BiCrossModel
-    │   ├── task2_model.py      # Task2MILModel
-    │   └── factory.py          # Model builder
+    │   ├── vit.py                   # RETFound / MAE Vision Transformer backbone
+    │   ├── attention.py             # Self-attention, cross-attention, and bidirectional cross-attention
+    │   ├── task1_model.py           # Task1BiCrossModel
+    │   ├── task2_model.py           # Task2MILModel
+    │   └── factory.py               # Model builder
     └── engine/
-        ├── task1_runner.py     # Task 1 training, validation, and N-slice inference
-        └── task2_runner.py     # Task 2 training, validation, and volume-to-case inference
+        ├── task1_runner.py          # Task 1 training, validation, and N-slice inference
+        └── task2_runner.py          # Task 2 training, validation, and volume-to-case inference
 ```
 
 ## Installation
@@ -205,10 +238,6 @@ Metrics follow the official MARIO MICCAI 2024 evaluation protocol and are always
 
 - **Task 1**: Micro F1-score, Rk-correlation (Matthews Correlation Coefficient), macro Specificity, and their arithmetic mean (`Mean_metric`).
 - **Task 2**: Micro F1-score, Rk-correlation (MCC), Quadratic-weighted Cohen's Kappa, macro Specificity, and their arithmetic mean (`Mean_metric`).
-
-## Paper Reference
-
-Beltrán-Carrero, A. J., Caballero-Sastre, Á., Torresano-Rodríguez, J., Santos-Vicente, E., Aparicio Hernández-Lastras, M. J., Ledesma Carbayo, M. J., & Gómez-Valverde, J. J. (2024). *Classification and Prediction of Age-Related Macular Degeneration Progression Using OCT Images and Multiple Instance Learning*. MICCAI 2024 MARIO Challenge.
 
 ## License
 
